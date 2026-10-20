@@ -1,0 +1,27 @@
+# Build artifacts
+build/
+build-*/
+bin/
+out/
+
+# Prototype & legacy drafts (ignored)
+prototype_v0/
+reference_project/
+
+# Compiled binaries and object files
+*.o
+*.obj
+*.exe
+*.out
+*.app
+
+# IDE and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Test suites and test artifacts
+tests/
