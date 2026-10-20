@@ -14,9 +14,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include_directories(include)
 
+# Thread library support
+find_package(Threads REQUIRED)
+
 # Server executable sources
 set(SERVER_SOURCES
     src/main.cpp
+    src/Socket.cpp
 )
 
 add_executable(AetherNet ${SERVER_SOURCES})
@@ -27,6 +31,24 @@ target_compile_options(AetherNet PRIVATE
     -Wpedantic
 )
 
-# Thread library support
-find_package(Threads REQUIRED)
 target_link_libraries(AetherNet PRIVATE Threads::Threads)
+
+# Optional local test suite (if present)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_socket.cpp")
+    enable_testing()
+
+    add_executable(test_socket
+        tests/test_socket.cpp
+        src/Socket.cpp
+    )
+
+    target_compile_options(test_socket PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+    target_link_libraries(test_socket PRIVATE Threads::Threads)
+
+    add_test(NAME SocketTest COMMAND test_socket)
+endif()
