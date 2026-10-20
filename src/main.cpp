@@ -1,104 +1,55 @@
 #include "Socket.h"
+#include "HttpRequest.h"
+#include "HttpResponse.h"
 
 #include <iostream>
 #include <csignal>
-#include <atomic>
-#include <string>
-#include <unistd.h>
-#include <sys/socket.h>
 
-static std::atomic<bool> g_running{true};
-static std::atomic<int> g_serverFd{-1};
+static volatile sig_atomic_t g_running = 1;
 
-void signalHandler(int /*signum*/) {
-    g_running = false;
-    std::cout << "\n[INFO] Shutdown signal received. Closing server socket..." << std::endl;
-    int fd = g_serverFd.exchange(-1);
-    if (fd != -1) {
-        ::shutdown(fd, SHUT_RDWR);
-        ::close(fd);
-    }
+void handleSignal(int) {
+    g_running = 0;
 }
 
 int main() {
-    std::signal(SIGINT, signalHandler);
-    std::signal(SIGTERM, signalHandler);
-
-    const int PORT = 8080;
-
-    std::cout << "====================================================" << std::endl;
-    std::cout << "       AetherNet Server Engine - Stage 2 Demo       " << std::endl;
-    std::cout << "====================================================" << std::endl;
-    std::cout << "[INFO] Initializing RAII Socket abstraction..." << std::endl;
+    std::signal(SIGINT, handleSignal);
+    std::signal(SIGTERM, handleSignal);
 
     Socket server;
-    if (!server.create()) {
-        std::cerr << "[FATAL] Failed to create master server socket." << std::endl;
+    if (!server.create() || !server.bind(8080) || !server.listen(16)) {
+        std::cerr << "Failed to start server on port 8080\n";
         return 1;
     }
 
-    if (!server.bind(PORT)) {
-        std::cerr << "[FATAL] Failed to bind to port " << PORT << "." << std::endl;
-        return 1;
-    }
-
-    if (!server.listen(16)) {
-        std::cerr << "[FATAL] Failed to listen on port " << PORT << "." << std::endl;
-        return 1;
-    }
-
-    g_serverFd = server.getFd();
-
-    std::cout << "[INFO] Server active and listening on http://127.0.0.1:" << PORT << std::endl;
-    std::cout << "[INFO] Connect via browser: http://localhost:" << PORT << std::endl;
-    std::cout << "[INFO] Or via terminal:    curl http://localhost:" << PORT << std::endl;
-    std::cout << "[INFO] Press Ctrl+C to terminate cleanly." << std::endl;
-    std::cout << "----------------------------------------------------" << std::endl;
-
-    size_t connectionCount = 0;
+    std::cout << "AetherNet listening on http://localhost:8080 (Ctrl+C to stop)\n";
 
     while (g_running) {
         Socket client = server.accept();
-        if (!client.isValid()) {
-            if (!g_running) break;
-            continue;
-        }
+        if (!client.isValid()) continue;
 
-        connectionCount++;
-        std::cout << "\n[CONNECTION #" << connectionCount << "] Incoming connection accepted (fd=" 
-                  << client.getFd() << ")" << std::endl;
-
-        char buffer[2048] = {0};
+        char buffer[4096] = {0};
         ssize_t bytesRead = client.receive(buffer, sizeof(buffer) - 1);
 
         if (bytesRead > 0) {
-            std::cout << "[RECEIVED DATA]:\n" << buffer << std::endl;
+            HttpRequest request;
+            HttpResponse response;
 
-            // Send back a minimal valid HTTP/1.1 response demonstrating socket data transmission
-            const std::string body = 
-                "=========================================\n"
-                " Hello from AetherNet Engine (Stage 2)!\n"
-                " RAII Socket & SO_REUSEADDR operational.\n"
-                " Connection count: " + std::to_string(connectionCount) + "\n"
-                "=========================================\n";
+            if (request.parse(buffer)) {
+                std::cout << request.getMethod() << " " << request.getPath() << " 200 OK\n";
+                response.setStatus(200, "OK");
+                response.setHeader("Content-Type", "text/plain");
+                response.setBody("Hello from AetherNet Stage 3! Path: " + request.getPath() + "\n");
+            } else {
+                std::cout << "Malformed HTTP Request 400 Bad Request\n";
+                response.setStatus(400, "Bad Request");
+                response.setHeader("Content-Type", "text/plain");
+                response.setBody("400 Bad Request\n");
+            }
 
-            std::string response = 
-                "HTTP/1.1 200 OK\r\n"
-                "Content-Type: text/plain\r\n"
-                "Content-Length: " + std::to_string(body.size()) + "\r\n"
-                "Connection: close\r\n"
-                "\r\n" + body;
-
-            client.send(response);
-            std::cout << "[RESPONSE SENT] 200 OK (" << response.size() << " bytes transmitted)" << std::endl;
+            client.send(response.build());
         }
-
-        // client goes out of scope here; RAII destructor closes the socket descriptor automatically
-        std::cout << "[CONNECTION CLOSED] Descriptor released via RAII." << std::endl;
     }
 
-    g_serverFd = -1;
-    server.close();
-    std::cout << "[INFO] Server stopped gracefully. Total connections served: " << connectionCount << std::endl;
+    std::cout << "\nServer stopped gracefully.\n";
     return 0;
 }

@@ -6,13 +6,13 @@ AetherNet is an open-source, modular HTTP web server engine being engineered fro
 
 ---
 
-## Project Status: Stage 2 (RAII Socket Abstraction & Networking Baseline)
+## Project Status: Stage 3 (HTTP/1.1 Request Parser & Response Builder Engine)
 
 The project is currently in active development. Below is the multi-stage implementation roadmap:
 
 - [x] **Stage 1**: Project layout, strict C++17 compiler configuration, and CMake build pipeline.
 - [x] **Stage 2**: RAII Socket abstraction with move semantics and `SO_REUSEADDR`.
-- [ ] **Stage 3**: HTTP/1.1 request parser and response builder engine.
+- [x] **Stage 3**: HTTP/1.1 request parser and response builder engine.
 - [ ] **Stage 4**: Kernel-level I/O multiplexing wrapper (`epoll`).
 - [ ] **Stage 5**: Multi-threaded worker pool with synchronized task queue.
 - [ ] **Stage 6**: Router, path traversal security sanitizer, and static file server.
@@ -22,6 +22,17 @@ The project is currently in active development. Below is the multi-stage impleme
 ---
 
 ## Development & Update Log
+
+### Update 0.3.0
+
+#### HTTP Protocol Engine
+• Implemented `HttpRequest` parser decoding request methods, URI paths, protocol versions, headers, and payload bodies  
+• Engineered RFC 7230 compliant case-insensitive header lookup ensuring seamless header retrieval regardless of client capitalization  
+• Added URL query parameter decomposition isolating target paths from query parameters (e.g., `/search?q=test`)  
+• Implemented lean `HttpResponse` builder with automatic `Content-Length` computation and standard server headers  
+• Upgraded server entrypoint in `src/main.cpp` to parse incoming HTTP streams dynamically and reject malformed requests with `400 Bad Request`  
+
+---
 
 ### Update 0.2.0
 
@@ -43,8 +54,12 @@ The project is currently in active development. Below is the multi-stage impleme
 ```
 .
 ├── include/
+│   ├── HttpRequest.h     # HTTP/1.1 request parser header
+│   ├── HttpResponse.h    # HTTP/1.1 response builder header
 │   └── Socket.h          # RAII socket abstraction header
 ├── src/
+│   ├── HttpRequest.cpp   # Request line, header & body parsing
+│   ├── HttpResponse.cpp  # Status codes, headers & payload serialization
 │   ├── Socket.cpp        # POSIX TCP socket implementation
 │   └── main.cpp          # Server initialization entrypoint
 ├── public/               # Static asset directory (staged for web frontend)
@@ -55,7 +70,7 @@ The project is currently in active development. Below is the multi-stage impleme
 
 ---
 
-## Building & Running (Stage 2)
+## Building & Running (Stage 3)
 
 ### Prerequisites
 - **Compiler**: GCC 9+ or Clang 10+ (supporting C++17)
@@ -78,29 +93,23 @@ cmake --build build
 
 Expected startup output:
 ```text
-====================================================
-       AetherNet Server Engine - Stage 2 Demo       
-====================================================
-[INFO] Initializing RAII Socket abstraction...
-[INFO] Server active and listening on http://127.0.0.1:8080
-[INFO] Connect via browser: http://localhost:8080
-[INFO] Or via terminal:    curl http://localhost:8080
-[INFO] Press Ctrl+C to terminate cleanly.
-----------------------------------------------------
+AetherNet listening on http://localhost:8080 (Ctrl+C to stop)
 ```
 
 Test connecting from a separate terminal window or browser:
 ```bash
-curl http://localhost:8080
+curl -i http://localhost:8080/search?q=aethernet
 ```
 
 Response:
 ```text
-=========================================
- Hello from AetherNet Engine (Stage 2)!
- RAII Socket & SO_REUSEADDR operational.
- Connection count: 1
-=========================================
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Connection: close
+Server: AetherNet
+Content-Length: 44
+
+Hello from AetherNet Stage 3! Path: /search
 ```
 
 ---

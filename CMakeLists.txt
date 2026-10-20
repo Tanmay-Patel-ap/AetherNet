@@ -8,19 +8,17 @@ project(AetherNet
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
-# Export compile commands for language servers
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include_directories(include)
 
-# Thread library support
 find_package(Threads REQUIRED)
 
-# Server executable sources
 set(SERVER_SOURCES
     src/main.cpp
     src/Socket.cpp
+    src/HttpRequest.cpp
+    src/HttpResponse.cpp
 )
 
 add_executable(AetherNet ${SERVER_SOURCES})
@@ -33,7 +31,6 @@ target_compile_options(AetherNet PRIVATE
 
 target_link_libraries(AetherNet PRIVATE Threads::Threads)
 
-# Optional local test suite (if present)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_socket.cpp")
     enable_testing()
 
@@ -51,4 +48,24 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_socket.cpp")
     target_link_libraries(test_socket PRIVATE Threads::Threads)
 
     add_test(NAME SocketTest COMMAND test_socket)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_http.cpp")
+    enable_testing()
+
+    add_executable(test_http
+        tests/test_http.cpp
+        src/HttpRequest.cpp
+        src/HttpResponse.cpp
+    )
+
+    target_compile_options(test_http PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+    target_link_libraries(test_http PRIVATE Threads::Threads)
+
+    add_test(NAME HttpTest COMMAND test_http)
 endif()

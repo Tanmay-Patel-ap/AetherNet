@@ -37,7 +37,7 @@ void Socket::close() {
 }
 
 bool Socket::create() {
-    close(); // Close any currently open descriptor before allocating a new one
+    close();
     socketFd = ::socket(AF_INET, SOCK_STREAM, 0);
 
     if (socketFd == -1) {
@@ -98,7 +98,6 @@ bool Socket::bind(int port) {
         return false;
     }
 
-    // Always enable SO_REUSEADDR before bind to allow immediate port re-acquisition
     if (!setReuseAddr(true)) {
         return false;
     }
@@ -179,15 +178,13 @@ bool Socket::send(const std::string& message) {
     size_t totalSent = 0;
     const size_t messageLength = message.size();
 
-    // Partial send loop ensures all bytes are transmitted reliably
     while (totalSent < messageLength) {
-        ssize_t sent = ::send(socketFd, message.data() + totalSent, messageLength - totalSent, 0);
+        ssize_t sent = ::send(socketFd, message.data() + totalSent, messageLength - totalSent, MSG_NOSIGNAL);
         if (sent < 0) {
             std::cerr << "[Socket Error] Send failed: " << std::strerror(errno) << "\n";
             return false;
         }
         if (sent == 0) {
-            // Peer closed connection
             return false;
         }
         totalSent += static_cast<size_t>(sent);
