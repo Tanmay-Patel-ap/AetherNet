@@ -20,6 +20,7 @@ set(SERVER_SOURCES
     src/HttpRequest.cpp
     src/HttpResponse.cpp
     src/Epoll.cpp
+    src/ThreadPool.cpp
 )
 
 add_executable(AetherNet ${SERVER_SOURCES})
@@ -88,4 +89,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_epoll.cpp")
     target_link_libraries(test_epoll PRIVATE Threads::Threads)
 
     add_test(NAME EpollTest COMMAND test_epoll)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_threadpool.cpp")
+    enable_testing()
+
+    add_executable(test_threadpool
+        tests/test_threadpool.cpp
+        src/ThreadPool.cpp
+    )
+
+    target_compile_options(test_threadpool PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+    target_link_libraries(test_threadpool PRIVATE Threads::Threads)
+
+    add_test(NAME ThreadPoolTest COMMAND test_threadpool)
 endif()

@@ -6,7 +6,7 @@ AetherNet is an open-source, modular HTTP web server engine being engineered fro
 
 ---
 
-## Project Status: Stage 4 (Kernel-Level I/O Multiplexing Wrapper - epoll)
+## Project Status: Stage 5 (Multi-Threaded Worker Pool with Synchronized Task Queue)
 
 The project is currently in active development. Below is the multi-stage implementation roadmap:
 
@@ -14,7 +14,7 @@ The project is currently in active development. Below is the multi-stage impleme
 - [x] **Stage 2**: RAII Socket abstraction with move semantics and `SO_REUSEADDR`.
 - [x] **Stage 3**: HTTP/1.1 request parser and response builder engine.
 - [x] **Stage 4**: Kernel-level I/O multiplexing wrapper (`epoll`).
-- [ ] **Stage 5**: Multi-threaded worker pool with synchronized task queue.
+- [x] **Stage 5**: Multi-threaded worker pool with synchronized task queue.
 - [ ] **Stage 6**: Router, path traversal security sanitizer, and static file server.
 - [ ] **Stage 7**: Server orchestration and event loop integration.
 - [ ] **Stage 8**: Interactive web assets and production documentation.
@@ -23,13 +23,13 @@ The project is currently in active development. Below is the multi-stage impleme
 
 ## Development & Update Log
 
-### Update 0.4.0
+### Update 0.5.0
 
-#### Kernel I/O Multiplexing
-• Implemented RAII `Epoll` wrapper encapsulating Linux `epoll_create1(0)`, `epoll_ctl`, and `epoll_wait`  
-• Enforced strict move-only ownership semantics (`noexcept`) and deleted copy operations to prevent descriptor leaks  
-• Implemented non-blocking connection polling with configurable timeouts and event masks (`EPOLLIN`)  
-• Upgraded `src/main.cpp` event loop to multiplex master listener and active client connections concurrently via epoll  
+#### Thread Pool & Task Concurrency
+• Implemented fixed-size worker `ThreadPool` utilizing standard C++17 threading primitives (`std::thread`, `std::mutex`, `std::condition_variable`)  
+• Built thread-safe synchronized task queue dispatching arbitrary invocable closures (`std::function<void()>`)  
+• Integrated RAII graceful teardown joining all active worker threads and draining pending tasks on server termination  
+• Connected `ThreadPool` into `src/main.cpp` event loop: network I/O multiplexed by epoll, request processing executed across worker threads  
 
 ---
 
@@ -41,13 +41,15 @@ The project is currently in active development. Below is the multi-stage impleme
 │   ├── Epoll.h           # Linux epoll I/O multiplexing wrapper header
 │   ├── HttpRequest.h     # HTTP/1.1 request parser header
 │   ├── HttpResponse.h    # HTTP/1.1 response builder header
-│   └── Socket.h          # RAII socket abstraction header
+│   ├── Socket.h          # RAII socket abstraction header
+│   └── ThreadPool.h      # Synchronized multi-threaded worker pool header
 ├── src/
 │   ├── Epoll.cpp         # epoll_ctl and event loop wait implementation
 │   ├── HttpRequest.cpp   # Request line, header & body parsing
 │   ├── HttpResponse.cpp  # Status codes, headers & payload serialization
 │   ├── Socket.cpp        # POSIX TCP socket implementation
-│   └── main.cpp          # Multiplexed event loop entrypoint
+│   ├── ThreadPool.cpp    # Worker thread management & task queue scheduling
+│   └── main.cpp          # Multi-threaded event loop entrypoint
 ├── public/               # Static asset directory (staged for web frontend)
 ├── .gitignore            # Git exclusion rules
 ├── CMakeLists.txt        # Build system configuration
@@ -56,7 +58,7 @@ The project is currently in active development. Below is the multi-stage impleme
 
 ---
 
-## Building & Running (Stage 4)
+## Building & Running (Stage 5)
 
 ### Prerequisites
 - **Compiler**: GCC 9+ or Clang 10+ (supporting C++17)
@@ -79,7 +81,7 @@ cmake --build build
 
 Expected startup output:
 ```text
-AetherNet listening on http://localhost:8080 (Ctrl+C to stop)
+AetherNet listening on http://localhost:8080 (4 worker threads, Ctrl+C to stop)
 ```
 
 Test connecting from a separate terminal window or browser:
@@ -95,7 +97,7 @@ Connection: close
 Server: AetherNet
 Content-Length: 44
 
-Hello from AetherNet Stage 4! Path: /search
+Hello from AetherNet Stage 5! Path: /search
 ```
 
 ---
