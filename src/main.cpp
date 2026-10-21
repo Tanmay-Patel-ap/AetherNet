@@ -1,4 +1,5 @@
 #include "Socket.h"
+#include "Epoll.h"
 #include "HttpRequest.h"
 #include "HttpResponse.h"
 
@@ -16,37 +17,56 @@ int main() {
     std::signal(SIGTERM, handleSignal);
 
     Socket server;
-    if (!server.create() || !server.bind(8080) || !server.listen(16)) {
+    if (!server.create() || !server.bind(8080) || !server.listen(128)) {
         std::cerr << "Failed to start server on port 8080\n";
+        return 1;
+    }
+
+    Epoll epoll;
+    if (!epoll.create() || !epoll.add(server.getFd(), EPOLLIN)) {
+        std::cerr << "Failed to initialize epoll instance\n";
         return 1;
     }
 
     std::cout << "AetherNet listening on http://localhost:8080 (Ctrl+C to stop)\n";
 
     while (g_running) {
-        Socket client = server.accept();
-        if (!client.isValid()) continue;
+        auto events = epoll.wait(500);
 
-        char buffer[4096] = {0};
-        ssize_t bytesRead = client.receive(buffer, sizeof(buffer) - 1);
-
-        if (bytesRead > 0) {
-            HttpRequest request;
-            HttpResponse response;
-
-            if (request.parse(buffer)) {
-                std::cout << request.getMethod() << " " << request.getPath() << " 200 OK\n";
-                response.setStatus(200, "OK");
-                response.setHeader("Content-Type", "text/plain");
-                response.setBody("Hello from AetherNet Stage 3! Path: " + request.getPath() + "\n");
+        for (const auto& ev : events) {
+            if (ev.data.fd == server.getFd()) {
+                int clientFd = server.acceptFd();
+                if (clientFd != -1) {
+                    epoll.add(clientFd, EPOLLIN);
+                }
             } else {
-                std::cout << "Malformed HTTP Request 400 Bad Request\n";
-                response.setStatus(400, "Bad Request");
-                response.setHeader("Content-Type", "text/plain");
-                response.setBody("400 Bad Request\n");
-            }
+                int clientFd = ev.data.fd;
+                Socket client(clientFd);
 
-            client.send(response.build());
+                char buffer[4096] = {0};
+                ssize_t bytesRead = client.receive(buffer, sizeof(buffer) - 1);
+
+                if (bytesRead > 0) {
+                    HttpRequest request;
+                    HttpResponse response;
+
+                    if (request.parse(buffer)) {
+                        std::cout << request.getMethod() << " " << request.getPath() << " 200 OK\n";
+                        response.setStatus(200, "OK");
+                        response.setHeader("Content-Type", "text/plain");
+                        response.setBody("Hello from AetherNet Stage 4! Path: " + request.getPath() + "\n");
+                    } else {
+                        std::cout << "Malformed HTTP Request 400 Bad Request\n";
+                        response.setStatus(400, "Bad Request");
+                        response.setHeader("Content-Type", "text/plain");
+                        response.setBody("400 Bad Request\n");
+                    }
+
+                    client.send(response.build());
+                }
+
+                epoll.remove(clientFd);
+            }
         }
     }
 

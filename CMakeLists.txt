@@ -19,6 +19,7 @@ set(SERVER_SOURCES
     src/Socket.cpp
     src/HttpRequest.cpp
     src/HttpResponse.cpp
+    src/Epoll.cpp
 )
 
 add_executable(AetherNet ${SERVER_SOURCES})
@@ -68,4 +69,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_http.cpp")
     target_link_libraries(test_http PRIVATE Threads::Threads)
 
     add_test(NAME HttpTest COMMAND test_http)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_epoll.cpp")
+    enable_testing()
+
+    add_executable(test_epoll
+        tests/test_epoll.cpp
+        src/Epoll.cpp
+    )
+
+    target_compile_options(test_epoll PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+    target_link_libraries(test_epoll PRIVATE Threads::Threads)
+
+    add_test(NAME EpollTest COMMAND test_epoll)
 endif()

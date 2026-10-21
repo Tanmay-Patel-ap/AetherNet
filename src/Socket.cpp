@@ -143,9 +143,7 @@ int Socket::acceptFd() {
         return -1;
     }
 
-    sockaddr_in clientAddr{};
-    socklen_t clientLen = sizeof(clientAddr);
-    int clientFd = ::accept(socketFd, reinterpret_cast<sockaddr*>(&clientAddr), &clientLen);
+    int clientFd = ::accept(socketFd, nullptr, nullptr);
 
     if (clientFd == -1) {
         std::cerr << "[Socket Error] Accept failed: " << std::strerror(errno) << "\n";
