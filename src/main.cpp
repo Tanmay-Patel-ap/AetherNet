@@ -3,6 +3,8 @@
 #include "ThreadPool.h"
 #include "HttpRequest.h"
 #include "HttpResponse.h"
+#include "Router.h"
+#include "FormParser.h"
 
 #include <iostream>
 #include <csignal>
@@ -29,6 +31,39 @@ int main() {
         return 1;
     }
 
+    Router router;
+    router.get("/api/health", [](const HttpRequest&) {
+        HttpResponse response;
+        response.setStatus(200, "OK");
+        response.setHeader("Content-Type", "application/json");
+        response.setBody("{\"status\":\"healthy\",\"stage\":6}\n");
+        return response;
+    });
+
+    router.get("/about", [](const HttpRequest&) {
+        HttpResponse response;
+        response.setStatus(200, "OK");
+        response.setHeader("Content-Type", "text/plain");
+        response.setBody("AetherNet Stage 6: Modern C++17 Web Server Engine\n");
+        return response;
+    });
+
+    router.post("/api/echo", [](const HttpRequest& request) {
+        HttpResponse response;
+        response.setStatus(200, "OK");
+        response.setHeader("Content-Type", "text/plain");
+        response.setBody(request.getBody() + "\n");
+        return response;
+    });
+
+    router.post("/login", [](const HttpRequest& request) {
+        auto form = FormParser::parse(request.getBody());
+        HttpResponse response;
+        std::string body = "Welcome " + form["username"] + "\n";
+        response.setBody(body);
+        return response;
+    });
+
     ThreadPool pool(4);
     std::cout << "AetherNet listening on http://localhost:8080 ("
               << pool.getThreadCount() << " worker threads, Ctrl+C to stop)\n";
@@ -46,7 +81,7 @@ int main() {
                 int clientFd = ev.data.fd;
                 epoll.remove(clientFd);
 
-                pool.enqueue([clientFd]() {
+                pool.enqueue([clientFd, &router]() {
                     Socket client(clientFd);
 
                     char buffer[4096] = {0};
@@ -54,21 +89,17 @@ int main() {
 
                     if (bytesRead > 0) {
                         HttpRequest request;
-                        HttpResponse response;
-
                         if (request.parse(buffer)) {
-                            std::cout << request.getMethod() << " " << request.getPath() << " 200 OK\n";
-                            response.setStatus(200, "OK");
-                            response.setHeader("Content-Type", "text/plain");
-                            response.setBody("Hello from AetherNet Stage 5! Path: " + request.getPath() + "\n");
+                            HttpResponse response = router.route(request);
+                            std::cout << request.getMethod() << " " << request.getPath() << "\n";
+                            client.send(response.build());
                         } else {
-                            std::cout << "Malformed HTTP Request 400 Bad Request\n";
+                            HttpResponse response;
                             response.setStatus(400, "Bad Request");
                             response.setHeader("Content-Type", "text/plain");
                             response.setBody("400 Bad Request\n");
+                            client.send(response.build());
                         }
-
-                        client.send(response.build());
                     }
                 });
             }

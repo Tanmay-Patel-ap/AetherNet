@@ -21,6 +21,11 @@ set(SERVER_SOURCES
     src/HttpResponse.cpp
     src/Epoll.cpp
     src/ThreadPool.cpp
+    src/PathUtils.cpp
+    src/MimeType.cpp
+    src/FileServer.cpp
+    src/FormParser.cpp
+    src/Router.cpp
 )
 
 add_executable(AetherNet ${SERVER_SOURCES})
@@ -108,4 +113,29 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_threadpool.cpp")
     target_link_libraries(test_threadpool PRIVATE Threads::Threads)
 
     add_test(NAME ThreadPoolTest COMMAND test_threadpool)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_router.cpp")
+    enable_testing()
+
+    add_executable(test_router
+        tests/test_router.cpp
+        src/HttpRequest.cpp
+        src/HttpResponse.cpp
+        src/PathUtils.cpp
+        src/MimeType.cpp
+        src/FileServer.cpp
+        src/FormParser.cpp
+        src/Router.cpp
+    )
+
+    target_compile_options(test_router PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+    target_link_libraries(test_router PRIVATE Threads::Threads)
+
+    add_test(NAME RouterTest COMMAND test_router)
 endif()
