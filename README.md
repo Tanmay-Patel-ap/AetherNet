@@ -6,7 +6,7 @@ AetherNet is an open-source, modular HTTP web server engine being engineered fro
 
 ---
 
-## Project Status: Stage 6 (Router, Path Traversal Security Sanitizer, and Static File Server)
+## Project Status: Stage 7 (Server Orchestration and Event Loop Integration)
 
 The project is currently in active development. Below is the multi-stage implementation roadmap:
 
@@ -16,22 +16,21 @@ The project is currently in active development. Below is the multi-stage impleme
 - [x] **Stage 4**: Kernel-level I/O multiplexing wrapper (`epoll`).
 - [x] **Stage 5**: Multi-threaded worker pool with synchronized task queue.
 - [x] **Stage 6**: Router, path traversal security sanitizer, and static file server.
-- [ ] **Stage 7**: Server orchestration and event loop integration.
+- [x] **Stage 7**: Server orchestration and event loop integration.
 - [ ] **Stage 8**: Interactive web assets and production documentation.
 
 ---
 
 ## Development & Update Log
 
-### Update 0.6.0
+### Update 0.7.0
 
-#### Routing, Security Sanitization & Static File Engine
-• Engineered flexible `Router` dispatch table mapping HTTP methods and paths to custom callback handlers (`std::function<HttpResponse(const HttpRequest&)>`)  
-• Implemented `PathUtils` path traversal security sanitizer guarding against directory traversal attacks (`..`) and Windows path separators (`\`), returning `403 Forbidden`  
-• Implemented RFC MIME type resolver (`MimeType`) mapping file extensions (`.html`, `.css`, `.js`, `.png`, `.jpg`, `.jpeg`, `.svg`, `.json`, `.txt`) to standard MIME types with `application/octet-stream` fallback  
-• Built binary `FileServer` delivering static assets from disk with automatic MIME resolution and custom `404 Not Found` error page handling  
-• Built application/x-www-form-urlencoded `FormParser` decoding key-value body parameters into associative lookups  
-• Integrated `Router` and endpoint handlers into `src/main.cpp` worker thread pool execution pipeline  
+#### Server Orchestration & Event Loop Architecture
+• Engineered top-level `Server` class encapsulating socket listening, epoll reactor loop, thread pool execution, and routing pipeline into a single unified engine  
+• Implemented non-blocking event dispatching delegating incoming client descriptor I/O to worker threads while preserving master listener multiplexing  
+• Configured default production route registration (`/`, `/about`, `/api/health`, `/login`) with dynamic route extensibility via `getRouter()`  
+• Integrated atomic lifecycle state management (`running`) with thread-safe `stop()` allowing signal handlers to trigger clean, graceful server shutdowns  
+• Streamlined `src/main.cpp` entrypoint into a clean signal-aware runner delegating all server lifecycle management to `Server`  
 
 ---
 
@@ -48,6 +47,7 @@ The project is currently in active development. Below is the multi-stage impleme
 │   ├── MimeType.h        # File extension to MIME type dictionary header
 │   ├── PathUtils.h       # Path traversal security sanitizer header
 │   ├── Router.h          # Method/path routing dispatch table header
+│   ├── Server.h          # Unified server orchestrator and engine header
 │   ├── Socket.h          # RAII socket abstraction header
 │   └── ThreadPool.h      # Synchronized multi-threaded worker pool header
 ├── src/
@@ -59,9 +59,10 @@ The project is currently in active development. Below is the multi-stage impleme
 │   ├── MimeType.cpp      # Extension to MIME type lookup table
 │   ├── PathUtils.cpp     # Directory traversal check implementation
 │   ├── Router.cpp        # Route lookup, security check & fallback delivery
+│   ├── Server.cpp        # Server orchestration & event loop implementation
 │   ├── Socket.cpp        # POSIX TCP socket implementation
 │   ├── ThreadPool.cpp    # Worker thread management & task queue scheduling
-│   └── main.cpp          # Multi-threaded event loop entrypoint with routing
+│   └── main.cpp          # Signal-aware server entrypoint
 ├── public/               # Static asset directory (staged for web frontend)
 ├── .gitignore            # Git exclusion rules
 ├── CMakeLists.txt        # Build system configuration
@@ -70,7 +71,7 @@ The project is currently in active development. Below is the multi-stage impleme
 
 ---
 
-## Building & Running (Stage 6)
+## Building & Running (Stage 7)
 
 ### Prerequisites
 - **Compiler**: GCC 9+ or Clang 10+ (supporting C++17)
@@ -98,17 +99,17 @@ AetherNet listening on http://localhost:8080 (4 worker threads, Ctrl+C to stop)
 
 Test connecting from a separate terminal window or browser:
 ```bash
-# 1. Test GET endpoint
+# 1. Health check endpoint (JSON)
 curl -i http://localhost:8080/api/health
 
-# 2. Test POST form endpoint
+# 2. About page endpoint
+curl -i http://localhost:8080/about
+
+# 3. Form login endpoint
 curl -i -X POST -d "username=admin" http://localhost:8080/login
 
-# 3. Test path traversal protection (403 Forbidden)
+# 4. Security traversal test (403 Forbidden)
 curl -i --path-as-is http://localhost:8080/../etc/passwd
-
-# 4. Test missing static asset fallback (404 Not Found)
-curl -i http://localhost:8080/non_existent.html
 ```
 
 ---
