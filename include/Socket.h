@@ -22,6 +22,8 @@ public:
     bool create();
     bool setReuseAddr(bool enable = true);
     bool setNonBlocking(bool enable = true);
+    bool setReceiveTimeout(int timeoutMs);
+    bool setSendTimeout(int timeoutMs);
     bool bind(int port);
     bool listen(int backlog = 128);
 
@@ -30,6 +32,7 @@ public:
 
     ssize_t receive(char* buffer, size_t size);
     bool send(const std::string& message);
+    void shutdownWrite();
 
     bool isValid() const;
     int getFd() const;

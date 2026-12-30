@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 
 Socket::Socket() : socketFd(-1) {}
 
@@ -92,6 +93,38 @@ bool Socket::setNonBlocking(bool enable) {
     return true;
 }
 
+bool Socket::setReceiveTimeout(int timeoutMs) {
+    if (!isValid()) {
+        std::cerr << "[Socket Error] Cannot set SO_RCVTIMEO on invalid socket.\n";
+        return false;
+    }
+
+    timeval tv{};
+    tv.tv_sec = timeoutMs / 1000;
+    tv.tv_usec = (timeoutMs % 1000) * 1000;
+    if (::setsockopt(socketFd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) < 0) {
+        std::cerr << "[Socket Error] Failed to set SO_RCVTIMEO: " << std::strerror(errno) << "\n";
+        return false;
+    }
+    return true;
+}
+
+bool Socket::setSendTimeout(int timeoutMs) {
+    if (!isValid()) {
+        std::cerr << "[Socket Error] Cannot set SO_SNDTIMEO on invalid socket.\n";
+        return false;
+    }
+
+    timeval tv{};
+    tv.tv_sec = timeoutMs / 1000;
+    tv.tv_usec = (timeoutMs % 1000) * 1000;
+    if (::setsockopt(socketFd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)) < 0) {
+        std::cerr << "[Socket Error] Failed to set SO_SNDTIMEO: " << std::strerror(errno) << "\n";
+        return false;
+    }
+    return true;
+}
+
 bool Socket::bind(int port) {
     if (!isValid()) {
         std::cerr << "[Socket Error] Cannot bind on invalid socket descriptor.\n";
@@ -146,7 +179,9 @@ int Socket::acceptFd() {
     int clientFd = ::accept(socketFd, nullptr, nullptr);
 
     if (clientFd == -1) {
-        std::cerr << "[Socket Error] Accept failed: " << std::strerror(errno) << "\n";
+        if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+            std::cerr << "[Socket Error] Accept failed: " << std::strerror(errno) << "\n";
+        }
         return -1;
     }
 
@@ -160,7 +195,7 @@ ssize_t Socket::receive(char* buffer, size_t size) {
     }
 
     ssize_t bytes = ::recv(socketFd, buffer, size, 0);
-    if (bytes < 0) {
+    if (bytes < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
         std::cerr << "[Socket Error] Receive failed: " << std::strerror(errno) << "\n";
     }
 
@@ -179,6 +214,9 @@ bool Socket::send(const std::string& message) {
     while (totalSent < messageLength) {
         ssize_t sent = ::send(socketFd, message.data() + totalSent, messageLength - totalSent, MSG_NOSIGNAL);
         if (sent < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
             std::cerr << "[Socket Error] Send failed: " << std::strerror(errno) << "\n";
             return false;
         }
@@ -189,4 +227,10 @@ bool Socket::send(const std::string& message) {
     }
 
     return true;
+}
+
+void Socket::shutdownWrite() {
+    if (isValid()) {
+        ::shutdown(socketFd, SHUT_WR);
+    }
 }

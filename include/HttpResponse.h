@@ -17,5 +17,5 @@ public:
     void setHeader(const std::string& key, const std::string& value);
     void setBody(const std::string& content);
 
-    std::string build() const;
+    std::string build(bool includeBody = true) const;
 };

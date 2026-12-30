@@ -1,119 +1,122 @@
-# AetherNet
+# ⚡ AetherNet
 
-**A High-Performance, Event-Driven HTTP/1.1 Web Server Engine in C++17**
-
-AetherNet is an open-source, modular HTTP web server engine being engineered from the ground up in modern C++17. The project aims to provide high-concurrency event-driven network I/O, worker thread pool execution, dynamic routing, and secure static asset delivery with zero external runtime dependencies.
+AetherNet is a lightweight, event-driven HTTP/1.1 web server written in modern C++17 with zero external runtime dependencies. It pairs Linux `epoll` multiplexing with a multi-threaded worker pool, HTTP request validation, path-traversal protection, and static asset delivery — bundled with an interactive browser dashboard.
 
 ---
 
-## Project Status: Stage 7 (Server Orchestration and Event Loop Integration)
+## 🌐 Quick Start
 
-The project is currently in active development. Below is the multi-stage implementation roadmap:
+1. **Build the server** in Linux or WSL2:
+   ```bash
+   cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+   ```
+2. **Start the server:**
+   ```bash
+   ./build/AetherNet
+   ```
+3. **Open:** `http://127.0.0.1:8080/` in your browser.
 
-- [x] **Stage 1**: Project layout, strict C++17 compiler configuration, and CMake build pipeline.
-- [x] **Stage 2**: RAII Socket abstraction with move semantics and `SO_REUSEADDR`.
-- [x] **Stage 3**: HTTP/1.1 request parser and response builder engine.
-- [x] **Stage 4**: Kernel-level I/O multiplexing wrapper (`epoll`).
-- [x] **Stage 5**: Multi-threaded worker pool with synchronized task queue.
-- [x] **Stage 6**: Router, path traversal security sanitizer, and static file server.
-- [x] **Stage 7**: Server orchestration and event loop integration.
-- [ ] **Stage 8**: Interactive web assets and production documentation.
-
----
-
-## Development & Update Log
-
-### Update 0.7.0
-
-#### Server Orchestration & Event Loop Architecture
-• Engineered top-level `Server` class encapsulating socket listening, epoll reactor loop, thread pool execution, and routing pipeline into a single unified engine  
-• Implemented non-blocking event dispatching delegating incoming client descriptor I/O to worker threads while preserving master listener multiplexing  
-• Configured default production route registration (`/`, `/about`, `/api/health`, `/login`) with dynamic route extensibility via `getRouter()`  
-• Integrated atomic lifecycle state management (`running`) with thread-safe `stop()` allowing signal handlers to trigger clean, graceful server shutdowns  
-• Streamlined `src/main.cpp` entrypoint into a clean signal-aware runner delegating all server lifecycle management to `Server`  
+The server serves both the API endpoints and the static web dashboard from `public/` — no separate HTTP server needed.
 
 ---
 
-## Current Project Structure
+## ✨ Key Features
 
-```
-.
-├── include/
-│   ├── Epoll.h           # Linux epoll I/O multiplexing wrapper header
-│   ├── FileServer.h      # Static file delivery and 404 handler header
-│   ├── FormParser.h      # URL-encoded form body parser header
-│   ├── HttpRequest.h     # HTTP/1.1 request parser header
-│   ├── HttpResponse.h    # HTTP/1.1 response builder header
-│   ├── MimeType.h        # File extension to MIME type dictionary header
-│   ├── PathUtils.h       # Path traversal security sanitizer header
-│   ├── Router.h          # Method/path routing dispatch table header
-│   ├── Server.h          # Unified server orchestrator and engine header
-│   ├── Socket.h          # RAII socket abstraction header
-│   └── ThreadPool.h      # Synchronized multi-threaded worker pool header
-├── src/
-│   ├── Epoll.cpp         # epoll_ctl and event loop wait implementation
-│   ├── FileServer.cpp    # Binary file I/O & static response generation
-│   ├── FormParser.cpp    # URL-encoded key-value parsing implementation
-│   ├── HttpRequest.cpp   # Request line, header & body parsing
-│   ├── HttpResponse.cpp  # Status codes, headers & payload serialization
-│   ├── MimeType.cpp      # Extension to MIME type lookup table
-│   ├── PathUtils.cpp     # Directory traversal check implementation
-│   ├── Router.cpp        # Route lookup, security check & fallback delivery
-│   ├── Server.cpp        # Server orchestration & event loop implementation
-│   ├── Socket.cpp        # POSIX TCP socket implementation
-│   ├── ThreadPool.cpp    # Worker thread management & task queue scheduling
-│   └── main.cpp          # Signal-aware server entrypoint
-├── public/               # Static asset directory (staged for web frontend)
-├── .gitignore            # Git exclusion rules
-├── CMakeLists.txt        # Build system configuration
-└── README.md             # Project documentation & release log
-```
+### ⚡ Event-Driven Reactor Architecture
+Linux `epoll` handles incoming readiness events on a non-blocking listener socket (`listen(1024)` with accept draining), dispatching ready connections to a 4-thread worker pool with clean reverse-order shutdown and mutex-synchronized logging.
+
+### 🛡️ Path Traversal & Input Protection
+Double URL-decoded checks block literal and encoded traversal (`..`, `%2e%2e`, `%252e%252e`), backslashes (`\`, `%5c`), and null/control bytes (`%00`), paired with `weakly_canonical` containment inside `public/` to return `403 Forbidden`.
+
+### 📨 HTTP/1.1 Parsing & Framing
+Zero-`stringstream` `std::string_view` parser enforces `Host` on HTTP/1.1, rejects malformed headers and embedded NUL bytes, supports looped `Content-Length` reads (`16 KiB` header / `1 MiB` body limits with `431`/`413` responses), and handles `HEAD`, `OPTIONS`, and `405` cleanly.
+
+### 🧱 RAII Networking & Signal Safety
+Move-only `Socket` and `Epoll` wrappers prevent descriptor leaks, while `MSG_NOSIGNAL` send loops, `2 s` socket timeouts, and `sigaction` (`SIGINT`/`SIGTERM`) ensure reliable shutdown without `SIGPIPE` crashes.
+
+### 📦 Static File Serving & Web Dashboard
+Serves regular files from `public/` with case-insensitive MIME lookup, custom `404.html` fallback, and a built-in dark-theme dashboard for live health checks, URL-decoded form testing, and endpoint probes.
 
 ---
 
-## Building & Running (Stage 7)
+## Technology Stack
+
+### Backend
+* C++17 — core server, HTTP engine, router, and thread pool
+* Linux POSIX syscalls (`epoll`, sockets, `sigaction`) — zero third-party dependencies
+* CMake 3.16+ — build and CTest configuration
+
+### Frontend
+* HTML5, CSS3, Vanilla JavaScript (ES6+)
+* Fetch API — live `/api/health` status and interactive endpoint tester
+
+---
+
+## Usage
 
 ### Prerequisites
-- **Compiler**: GCC 9+ or Clang 10+ (supporting C++17)
-- **Build System**: CMake 3.16+ & Ninja or Make
-- **Environment**: Linux or WSL2 (POSIX networking headers)
 
-### 1. Build the Project
+* **Linux or WSL2** (uses Linux `epoll` and POSIX sockets)
+* **Compiler:** `g++` 9+ or `clang++` 10+ (C++17)
+* **Build tools:** `cmake` 3.16+ and `make` or `ninja`
+
+### Build & Run
+
 ```bash
-# Configure build
+# Release build
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-
-# Compile all targets
 cmake --build build
-```
 
-### 2. Run Live Interactive Server Demo
-```bash
+# Start on http://127.0.0.1:8080 (4 worker threads, Ctrl+C to stop)
 ./build/AetherNet
 ```
 
-Expected startup output:
-```text
-AetherNet listening on http://localhost:8080 (4 worker threads, Ctrl+C to stop)
-```
+### Run Tests
 
-Test connecting from a separate terminal window or browser:
 ```bash
-# 1. Health check endpoint (JSON)
-curl -i http://localhost:8080/api/health
-
-# 2. About page endpoint
-curl -i http://localhost:8080/about
-
-# 3. Form login endpoint
-curl -i -X POST -d "username=admin" http://localhost:8080/login
-
-# 4. Security traversal test (403 Forbidden)
-curl -i --path-as-is http://localhost:8080/../etc/passwd
+ctest --test-dir build --output-on-failure
 ```
+
+Runs 6 CTest targets (31 tests): `SocketTest`, `HttpTest`, `EpollTest`, `ThreadPoolTest`, `RouterTest`, and `ServerTest`.
 
 ---
 
-## License
+## API Endpoints
 
-This project is licensed under the MIT License.
+### 🔌 Dynamic
+
+| Endpoint | Response | Description |
+|---|---|---|
+| `GET /` | `text/html` (`200`) | Interactive web dashboard (`public/index.html`) |
+| `GET /api/health` | `application/json` (`200`) | Server status, engine name, version (`1.0.0`), and stage (`8`) |
+| `GET /about` | `text/plain` (`200`) | Engine summary |
+| `POST /login` | `text/plain` (`200`) | URL-decoded form-parsing demo (`username=...`, no password/session auth) |
+
+### 📁 Static & Error Handling
+
+| Request | Response | Description |
+|---|---|---|
+| `GET /<file>` | Auto MIME (`200`) | Serves `.html`, `.css`, `.js`, `.png`, `.jpg`, `.jpeg`, `.svg`, `.ico`, `.json`, `.txt` from `public/` |
+| `HEAD /<route>` | Empty body (`200`) | Returns headers with exact `Content-Length` |
+| `OPTIONS /<route>` | `204 No Content` | Returns `Allow` header for registered routes |
+| Unsupported method | `405 Method Not Allowed` | Includes `Allow` header |
+| Traversal / escape | `403 Forbidden` | Blocks `..`, `\`, `%2e%2e`, `%252e%252e`, `%5c`, `%00`, and symlink escapes |
+| Missing resource | `404 Not Found` | Serves `public/404.html` fallback |
+
+Responses use `Connection: close` per request.
+
+---
+
+## 🔮 Future Enhancements
+
+* HTTP/1.1 persistent connections (`keep-alive`) with idle timeout management
+* In-memory static asset cache for hot files
+* Real authentication with hashed passwords and session tokens
+* Configurable port, host, worker count, and static directory via CLI flags
+* TLS/HTTPS support
+
+---
+
+## Author
+
+*Built with ❤️ by* **Aditya**

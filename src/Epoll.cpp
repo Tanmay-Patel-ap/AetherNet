@@ -85,6 +85,10 @@ std::vector<epoll_event> Epoll::wait(int timeoutMs, int maxEvents) {
         return {};
     }
 
+    if (maxEvents <= 0) {
+        return {};
+    }
+
     std::vector<epoll_event> events(maxEvents);
     int ready = ::epoll_wait(epollFd, events.data(), maxEvents, timeoutMs);
 

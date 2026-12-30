@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherNet Web Engine</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="badge">AetherNet v1.0 • C++17</div>
+            <h1>AetherNet Server Engine</h1>
+            <p class="subtitle">High-Performance, Event-Driven HTTP/1.1 Engine running with Linux epoll & multi-threaded worker pools.</p>
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                <span id="server-status">Connecting to engine...</span>
+            </div>
+        </header>
+
+        <main class="grid">
+            <section class="card">
+                <h2>User Authentication Demo</h2>
+                <p>Submit form-encoded data to test the built-in <code>FormParser</code> and route dispatcher.</p>
+                <form action="/login" method="POST" class="form">
+                    <div class="input-group">
+                        <label for="username">Username</label>
+                        <input type="text" id="username" name="username" placeholder="Enter username" required autocomplete="off">
+                    </div>
+                    <div class="input-group">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" placeholder="Enter password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Submit to /login</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <h2>Interactive Endpoint Tester</h2>
+                <p>Execute live API requests directly against this server instance.</p>
+                <div class="button-group">
+                    <button class="btn btn-secondary" onclick="testEndpoint('/api/health')">GET /api/health</button>
+                    <button class="btn btn-secondary" onclick="testEndpoint('/about')">GET /about</button>
+                    <button class="btn btn-danger" onclick="testEndpoint('/%2e%2e/etc/passwd')">Path Traversal (403)</button>
+                    <button class="btn btn-outline" onclick="testEndpoint('/missing-page')">Static 404 Fallback</button>
+                </div>
+                <div class="console">
+                    <div class="console-header">Response Console</div>
+                    <pre id="console-output">Ready. Click any button above to test API endpoints.</pre>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>Built with modern C++17 • POSIX Sockets • Linux epoll • Zero External Dependencies</p>
+        </footer>
+    </div>
+    <script src="/app.js"></script>
+</body>
+</html>
+

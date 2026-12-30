@@ -1,46 +1,34 @@
 #include "MimeType.h"
 
-std::string MimeType::get(const std::string& path) {
-    size_t pos = path.find_last_of('.');
+#include <algorithm>
+#include <cctype>
+#include <string_view>
+#include <unordered_map>
 
-    if (pos == std::string::npos) {
+std::string MimeType::get(const std::string& path) {
+    static const std::unordered_map<std::string_view, const char*> kTypes = {
+        {".html", "text/html"},
+        {".css", "text/css"},
+        {".js", "application/javascript"},
+        {".png", "image/png"},
+        {".jpg", "image/jpeg"},
+        {".jpeg", "image/jpeg"},
+        {".svg", "image/svg+xml"},
+        {".ico", "image/x-icon"},
+        {".json", "application/json"},
+        {".txt", "text/plain"}
+    };
+
+    const size_t dot = path.find_last_of('.');
+    if (dot == std::string::npos) {
         return "application/octet-stream";
     }
 
-    std::string extension = path.substr(pos);
+    std::string ext = path.substr(dot);
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
 
-    if (extension == ".html") {
-        return "text/html";
-    }
-
-    if (extension == ".css") {
-        return "text/css";
-    }
-
-    if (extension == ".js") {
-        return "application/javascript";
-    }
-
-    if (extension == ".png") {
-        return "image/png";
-    }
-
-    if (extension == ".jpg" || extension == ".jpeg") {
-        return "image/jpeg";
-    }
-
-    if (extension == ".svg") {
-        return "image/svg+xml";
-    }
-
-    if (extension == ".json") {
-        return "application/json";
-    }
-
-    if (extension == ".txt") {
-        return "text/plain";
-    }
-
-    return "application/octet-stream";
+    const auto it = kTypes.find(ext);
+    return (it != kTypes.end()) ? it->second : "application/octet-stream";
 }
-

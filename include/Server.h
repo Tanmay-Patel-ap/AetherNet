@@ -6,15 +6,17 @@
 #include "Router.h"
 
 #include <atomic>
+#include <mutex>
 
 class Server {
 private:
     int port;
     Socket serverSocket;
     Epoll epoll;
-    ThreadPool threadPool;
     Router router;
+    std::mutex logMutex;
     std::atomic<bool> running;
+    ThreadPool threadPool;
 
     int acceptClientFd();
     void handleClient(int clientFd);
