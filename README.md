@@ -1,118 +1,64 @@
 # ⚡ AetherNet
 
-AetherNet is a lightweight, event-driven HTTP/1.1 web server written in modern C++17 with zero external runtime dependencies. It pairs Linux `epoll` multiplexing with a multi-threaded worker pool, HTTP request validation, path-traversal protection, and static asset delivery — bundled with an interactive browser dashboard.
+AetherNet is a lightweight, event-driven HTTP/1.1 web server written in modern C++17 with zero external runtime dependencies. It pairs Linux `epoll` multiplexing with a multi-threaded worker pool, HTTP validation, path-traversal protection, static asset delivery, and a built-in web dashboard.
 
 ---
 
 ## 🌐 Quick Start
 
-1. **Build the server** in Linux or WSL2:
+1. **Build** (Linux or WSL2 — requires `g++` 9+ or `clang++` 10+, `cmake` 3.16+, and `make` or `ninja`):
    ```bash
    cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
    ```
-2. **Start the server:**
+2. **Run:**
    ```bash
    ./build/AetherNet
    ```
-3. **Open:** `http://127.0.0.1:8080/` in your browser.
+3. **Open:** `http://127.0.0.1:8080/`
 
-The server serves both the API endpoints and the static web dashboard from `public/` — no separate HTTP server needed.
+Serves both the API routes and static dashboard from `public/` (4 worker threads, `Ctrl+C` to stop).
 
 ---
 
 ## ✨ Key Features
 
-### ⚡ Event-Driven Reactor Architecture
-Linux `epoll` handles incoming readiness events on a non-blocking listener socket (`listen(1024)` with accept draining), dispatching ready connections to a 4-thread worker pool with clean reverse-order shutdown and mutex-synchronized logging.
-
-### 🛡️ Path Traversal & Input Protection
-Double URL-decoded checks block literal and encoded traversal (`..`, `%2e%2e`, `%252e%252e`), backslashes (`\`, `%5c`), and null/control bytes (`%00`), paired with `weakly_canonical` containment inside `public/` to return `403 Forbidden`.
-
-### 📨 HTTP/1.1 Parsing & Framing
-Zero-`stringstream` `std::string_view` parser enforces `Host` on HTTP/1.1, rejects malformed headers and embedded NUL bytes, supports looped `Content-Length` reads (`16 KiB` header / `1 MiB` body limits with `431`/`413` responses), and handles `HEAD`, `OPTIONS`, and `405` cleanly.
-
-### 🧱 RAII Networking & Signal Safety
-Move-only `Socket` and `Epoll` wrappers prevent descriptor leaks, while `MSG_NOSIGNAL` send loops, `2 s` socket timeouts, and `sigaction` (`SIGINT`/`SIGTERM`) ensure reliable shutdown without `SIGPIPE` crashes.
-
-### 📦 Static File Serving & Web Dashboard
-Serves regular files from `public/` with case-insensitive MIME lookup, custom `404.html` fallback, and a built-in dark-theme dashboard for live health checks, URL-decoded form testing, and endpoint probes.
+* **Event-Driven Reactor:** Linux `epoll` with non-blocking `accept()` draining (`listen(1024)`), 4-thread worker pool, reverse-order shutdown, and mutex-guarded logging.
+* **Path-Traversal Protection:** Double URL-decoded checks block `..`, `\`, `%2e%2e`, `%252e%252e`, `%5c`, and `%00`, plus `weakly_canonical` containment inside `public/` (`403 Forbidden`).
+* **HTTP/1.1 Framing:** `std::string_view` parser enforces `Host` on HTTP/1.1, rejects malformed headers/NUL bytes, reads `Content-Length` bodies up to `1 MiB` (`16 KiB` headers, `413`/`431`), and supports `HEAD`, `OPTIONS`, and `405`.
+* **RAII & Signal Safety:** Move-only `Socket` and `Epoll` wrappers, `MSG_NOSIGNAL` send loops, `2 s` client timeouts, and `sigaction` (`SIGINT`/`SIGTERM`).
+* **Static Serving & Dashboard:** Serves `public/` assets with case-insensitive MIME lookup, custom `404.html` fallback, and a live browser tester.
 
 ---
 
 ## Technology Stack
 
-### Backend
-* C++17 — core server, HTTP engine, router, and thread pool
-* Linux POSIX syscalls (`epoll`, sockets, `sigaction`) — zero third-party dependencies
-* CMake 3.16+ — build and CTest configuration
-
-### Frontend
-* HTML5, CSS3, Vanilla JavaScript (ES6+)
-* Fetch API — live `/api/health` status and interactive endpoint tester
-
----
-
-## Usage
-
-### Prerequisites
-
-* **Linux or WSL2** (uses Linux `epoll` and POSIX sockets)
-* **Compiler:** `g++` 9+ or `clang++` 10+ (C++17)
-* **Build tools:** `cmake` 3.16+ and `make` or `ninja`
-
-### Build & Run
-
-```bash
-# Release build
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-
-# Start on http://127.0.0.1:8080 (4 worker threads, Ctrl+C to stop)
-./build/AetherNet
-```
-
-### Run Tests
-
-```bash
-ctest --test-dir build --output-on-failure
-```
-
-Runs 6 CTest targets (31 tests): `SocketTest`, `HttpTest`, `EpollTest`, `ThreadPoolTest`, `RouterTest`, and `ServerTest`.
+* **Backend:** C++17, Linux POSIX syscalls (`epoll`, sockets, `sigaction`), CMake 3.16+ (zero third-party dependencies)
+* **Frontend:** HTML5, CSS3, Vanilla JavaScript (ES6+), Fetch API
 
 ---
 
 ## API Endpoints
 
-### 🔌 Dynamic
-
 | Endpoint | Response | Description |
 |---|---|---|
-| `GET /` | `text/html` (`200`) | Interactive web dashboard (`public/index.html`) |
-| `GET /api/health` | `application/json` (`200`) | Server status, engine name, version (`1.0.0`), and stage (`8`) |
+| `GET /` | `text/html` (`200`) | Web dashboard (`public/index.html`) |
+| `GET /api/health` | `application/json` (`200`) | Status, engine name, version (`1.0.0`), stage (`8`) |
 | `GET /about` | `text/plain` (`200`) | Engine summary |
-| `POST /login` | `text/plain` (`200`) | URL-decoded form-parsing demo (`username=...`, no password/session auth) |
+| `POST /login` | `text/plain` (`200`) | URL-decoded form demo (`username=...`, no auth) |
+| `GET /<file>` | Auto MIME (`200`) | Static files from `public/` |
+| `HEAD` / `OPTIONS` | `200` (no body) / `204` | Headers with `Content-Length` / `Allow` |
+| Invalid method / path / missing | `405` / `403` / `404` | `Allow` header / blocked traversal / `public/404.html` |
 
-### 📁 Static & Error Handling
-
-| Request | Response | Description |
-|---|---|---|
-| `GET /<file>` | Auto MIME (`200`) | Serves `.html`, `.css`, `.js`, `.png`, `.jpg`, `.jpeg`, `.svg`, `.ico`, `.json`, `.txt` from `public/` |
-| `HEAD /<route>` | Empty body (`200`) | Returns headers with exact `Content-Length` |
-| `OPTIONS /<route>` | `204 No Content` | Returns `Allow` header for registered routes |
-| Unsupported method | `405 Method Not Allowed` | Includes `Allow` header |
-| Traversal / escape | `403 Forbidden` | Blocks `..`, `\`, `%2e%2e`, `%252e%252e`, `%5c`, `%00`, and symlink escapes |
-| Missing resource | `404 Not Found` | Serves `public/404.html` fallback |
-
-Responses use `Connection: close` per request.
+Responses use `Connection: close`.
 
 ---
 
 ## 🔮 Future Enhancements
 
-* HTTP/1.1 persistent connections (`keep-alive`) with idle timeout management
-* In-memory static asset cache for hot files
-* Real authentication with hashed passwords and session tokens
-* Configurable port, host, worker count, and static directory via CLI flags
+* HTTP/1.1 persistent connections (`keep-alive`)
+* In-memory static file caching
+* Real password hashing and session authentication
+* CLI flags for port, worker count, and static directory
 * TLS/HTTPS support
 
 ---
